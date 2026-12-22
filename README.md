@@ -13,7 +13,7 @@ Designed and built by **Kings of Centrale** 🏆 — where vision meets innovati
 
 ##  Table of Contents
 
-- [ Features](#-features)
+- [ Features](#features)
 - [ Project Structure](#-project-structure)
 - [ Requirements](#️-requirements)
 - [ Quickstart](#-quickstart)
@@ -82,7 +82,7 @@ joblib>=1.3.0
 1. **Clone the repository**
 
 ```bash
-git clone https://github.com/your-username/exovision-ai.git
+git clone https://github.com/qudotcom/exovision-ai.git
 cd exovision-ai
 ```
 
@@ -339,6 +339,3 @@ Developed with passion by **Kings of Centrale**
 
 **MIT License**
 Use freely for learning, hackathons, and research. Attribution appreciated.
-
-```
-```

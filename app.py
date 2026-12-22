@@ -24,7 +24,7 @@ except Exception as e:
     LGB_AVAILABLE = False
     lgb_import_error = str(e)
 
-app = Flask(__name__, template_folder='.')
+app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024  # 16MB max
 
 MODEL_PATH = "model.pkl"
@@ -193,6 +193,8 @@ def handle_prediction(df):
 
 def handle_retraining(df):
     """Handle fine-tuning mode - loads existing model and continues training."""
+    global preloaded_model, model_load_error, model_loaded_once
+
     # Load existing model first
     try_load_model()
     
@@ -264,7 +266,6 @@ def handle_retraining(df):
         booster.save_model(MODEL_PATH)
         
         # Clear cached model so next prediction loads the updated one
-        global preloaded_model, model_load_error, model_loaded_once
         preloaded_model = None
         model_load_error = None
         model_loaded_once = False
