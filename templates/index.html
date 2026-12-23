@@ -5,9 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1" />
 <title>ExoVision AI — Powered by Kings of Centrale</title>
 
-<!-- Keep Chart.js optional -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
-
 <style>
   /* ===========================
      Tokens & base styles
@@ -21,6 +18,7 @@
     --accent:#4facfe;
     --accent-strong:#2b7ef7;
     --success:#00c176;
+    --danger:#ff8a80;
     --glass:rgba(255,255,255,0.02);
     --border:rgba(255,255,255,0.06);
     --radius:14px;
@@ -204,7 +202,7 @@
   }
   .dropzone:hover{box-shadow:var(--glow);transform:translateY(-3px)}
   .drop-cta{font-weight:800;color:var(--text);font-size:15px}
-  .drop-sub{font-size:13px;color:var(--muted);max-width:640px}
+  .drop-sub{font-size:13px;color:var(--muted);max-width:640px;margin:0 auto}
 
   input[type="file"]{display:none}
 
@@ -302,7 +300,7 @@
       <p class="desc">
         Upload Kepler Object of Interest (KOI) data in Excel (.xlsx) to classify or fine-tune the LightGBM ensemble.
         <br>
-        <a class="template-link" href="https://docs.google.com/spreadsheets/d/19VyFDYO1THzkQIptpmWgSH5Xg9JaF77c/edit?usp=share_link" target="_blank" rel="noopener noreferrer" style="color:var(--accent);text-decoration:underline;font-weight:700">Download template</a>
+        <a class="template-link" href="{{ url_for('static', filename='koi_sample.xlsx') }}" download style="color:var(--accent);text-decoration:underline;font-weight:700">Download an example file</a>
       </p>
 
       <!-- mode selection -->
@@ -314,7 +312,7 @@
 
         <div id="modeRetrain" class="mode-card" role="tab" tabindex="0" aria-selected="false" onclick="selectMode('retrain')">
           <h4>Fine-tuning Mode</h4>
-          <p>Fine-tune the LightGBM model with your labeled KOI dataset (in-memory during server runtime).</p>
+          <p>Continue the training on your own labelled rows. The new model is used only if it does better, and until the server stops.</p>
         </div>
       </div>
 
@@ -322,23 +320,19 @@
       <div class="upload" aria-describedby="upload-desc">
         <label for="xlsx" class="dropzone" id="upload-desc" tabindex="0" aria-label="Upload Excel file or drop here">
           <div class="drop-cta">Select Excel file (.xlsx)</div>
-          <div class="drop-sub">or drag & drop — include sheet "Data" for prediction or column <code>Disposition_Using_Kepler_Data</code> for retraining.</div>
+          <div class="drop-sub">or drag and drop it here</div>
         </label>
         <input id="xlsx" type="file" accept=".xlsx" />
 
-        <div class="requirements" id="requirements">
-          <strong>Classification Mode Requirements:</strong><br>
-          • Excel with 'Data' sheet<br>
-          • Required columns: orbital_period, transit_depth, transit_duration, planet_radius, stellar_temperature
-        </div>
+        <div class="requirements" id="requirements"></div>
 
         <div class="actions">
-          <button id="runBtn" class="btn" disabled><span id="runLabel">Run Classification Analysis</span></button>
+          <button id="runBtn" class="btn" disabled><span id="runLabel">Classify</span></button>
           <button id="resetBtn" class="btn alt" type="button">Reset</button>
         </div>
 
         <div class="results" id="results" aria-live="polite">
-          <h4>Classification Results</h4>
+          <h4>Results</h4>
           <div class="meta" id="resultsMeta">Awaiting data — upload a KOI .xlsx to begin.</div>
           <div id="resultsBody" style="margin-top:10px">
             <p style="color:var(--muted)">No results yet. Upload a dataset and choose a mode to start.</p>
@@ -413,7 +407,6 @@
   let currentMode = 'predict';
   let selectedFile = null;
 
-  dropzone.addEventListener('click', () => fileInput.click());
   dropzone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fileInput.click(); } });
 
   dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.style.boxShadow = '0 0 28px rgba(79,172,254,0.12)'; });
@@ -428,6 +421,8 @@
     }
   });
 
+  // Without this, choosing the same file again after correcting it would go unnoticed
+  fileInput.addEventListener('click', () => { fileInput.value = ''; });
   fileInput.addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
     if (f) onFileSelected(f);
@@ -436,24 +431,30 @@
   function onFileSelected(f){
     selectedFile = f;
     runBtn.disabled = false;
-    resultsMeta.textContent = `File ready: ${f.name} — Mode: ${currentMode}`;
-    resultsBody.innerHTML = `<p style="color:var(--muted)">Ready to process <strong>${escapeHtml(f.name)}</strong>. Click "Run Classification Analysis".</p>`;
+    resultsMeta.textContent = `File ready: ${f.name}`;
+    resultsBody.innerHTML = `<p style="color:var(--muted)">Ready to process <strong>${escapeHtml(f.name)}</strong>. Click “${runText()}”.</p>`;
   }
 
   function selectMode(mode){
+    const changed = mode !== currentMode;
     currentMode = mode;
+    runLabel.textContent = runText();
+    modePredict.setAttribute('aria-selected', mode === 'predict');
+    modeRetrain.setAttribute('aria-selected', mode === 'retrain');
     if(mode === 'predict'){
       modePredict.classList.add('selected');
       modeRetrain.classList.remove('selected');
-      requirements.innerHTML = `<strong>Classification Mode Requirements:</strong><br>• Excel with 'Data' sheet<br>• Required columns: orbital_period, transit_depth, transit_duration, planet_radius, stellar_temperature`;
+      requirements.innerHTML = `<strong>Classification needs:</strong><br>• The sheet called Data, or the first sheet of the file<br>• Columns: orbital_period (days), transit_depth (ppm), transit_duration (hours), planet_radius (Earth radii), stellar_temperature (kelvin)<br>• NASA’s names work too: koi_period, koi_depth, koi_duration, koi_prad, koi_steff`;
     } else {
       modeRetrain.classList.add('selected');
       modePredict.classList.remove('selected');
-      requirements.innerHTML = `<strong>Fine-tuning Mode Requirements:</strong><br>• Excel with labeled KOI data<br>• Column <code>Disposition_Using_Kepler_Data</code> with values: CONFIRMED, CANDIDATE, FALSE POSITIVE`;
+      requirements.innerHTML = `<strong>Fine-tuning needs:</strong><br>• Columns: orbital_period (days), transit_depth (ppm), transit_duration (hours), planet_radius (Earth radii), stellar_temperature (kelvin)<br>• NASA’s names work too: koi_period, koi_depth, koi_duration, koi_prad, koi_steff<br>• Column Disposition_Using_Kepler_Data (or koi_disposition): CONFIRMED, CANDIDATE or FALSE POSITIVE<br>• At least 50 complete rows`;
     }
-    resultsMeta.textContent = selectedFile ? `File ready: ${selectedFile.name} — Mode: ${currentMode}` : `Mode: ${currentMode}`;
+    if(selectedFile && changed) onFileSelected(selectedFile);
   }
+  function runText(){ return currentMode === 'predict' ? 'Classify' : 'Fine-tune'; }
   window.selectMode = selectMode;
+  selectMode('predict');
 
   resetBtn.addEventListener('click', () => {
     fileInput.value = '';
@@ -483,40 +484,46 @@
       }
 
       renderResults(data);
-      resultsMeta.textContent = `Completed — Mode: ${data.mode} • ${data.results.length} rows`;
     } catch (err) {
-      resultsBody.innerHTML = `<p style="color:var(--danger);font-weight:700">Error: ${escapeHtml(err.message)}</p>`;
+      const notSent = 'The file could not be sent. If you edited it after choosing it, choose it again. If not, check that the server is still running.';
+      resultsBody.innerHTML = `<p style="color:var(--danger);font-weight:700">Error: ${escapeHtml(err instanceof TypeError ? notSent : err.message)}</p>`;
       resultsMeta.textContent = 'Error — see details.';
     } finally {
       runBtn.disabled = false;
-      runLabel.textContent = 'Run Classification Analysis';
+      runLabel.textContent = runText();
     }
   });
 
+  const percent = (share) => (Number(share) * 100).toFixed(1) + '%';
+  const note = (text, color = 'var(--muted)') => `<p style="color:${color};font-size:13px;margin:10px 0 0">${escapeHtml(text)}</p>`;
+
   function renderResults(data){
-    if(!data || !Array.isArray(data.results) || data.results.length === 0){
-      resultsBody.innerHTML = `<p style="color:var(--muted)">No results returned.</p>`;
+    const warning = data.warning ? note(data.warning, 'var(--danger)') : '';
+    if(data.mode === 'retrain'){
+      resultsMeta.textContent = data.kept ? 'Fine-tuning kept: the new model is in use.' : 'Fine-tuning not kept: the model in use has not changed.';
+      const skipped = data.samples_skipped ? ` ${data.samples_skipped} incomplete rows were left out.` : '';
+      resultsBody.innerHTML = warning + `
+        <table aria-label="effect of fine-tuning">
+          <thead><tr><th>Model</th><th>Your labels found</th></tr></thead>
+          <tbody><tr><td>Original</td><td>${percent(data.accuracy_before)}</td></tr><tr><td>Fine-tuned</td><td>${percent(data.accuracy_after)}</td></tr></tbody>
+        </table>` + note(`Compared on your ${data.samples_trained} rows, each one predicted by a model that was not tuned on it.${skipped}`);
       return;
     }
-
-    const used = Array.isArray(data.used_features) ? data.used_features.join(', ') : 'N/A';
-    const rows = data.results.map((r,i) => {
-      const conf = (Number(r.confidence) * 100).toFixed(1) + '%';
-      return `<tr>
-                <td>${i+1}</td>
-                <td>${escapeHtml(String(r.predicted_label))}</td>
-                <td class="confidence">${conf}</td>
-              </tr>`;
-    }).join('');
-
-    resultsBody.innerHTML = `
-      <div style="margin-top:8px;color:var(--muted);font-size:13px">Used features: ${escapeHtml(used)}</div>
-      <table aria-label="classification results" role="table">
-        <thead><tr><th>#</th><th>Prediction</th><th>Confidence</th></tr></thead>
+    const counts = {};
+    data.results.forEach((r) => { const l = r.predicted_label || 'not classified'; counts[l] = (counts[l] || 0) + 1; });
+    resultsMeta.textContent = `${data.results.length} rows: ` + Object.entries(counts).map(([l, n]) => `${n} ${l.toLowerCase()}`).join(', ') + ` • model: ${data.model}`;
+    const named = data.results.some((r) => r.name);
+    const rows = data.results.map((r, i) => `<tr>
+        <td>${i + 1}</td>${named ? `<td>${escapeHtml(r.name || '')}</td>` : ''}
+        ${r.predicted_label ? `<td>${escapeHtml(r.predicted_label)}</td><td class="confidence">${percent(r.confidence)}</td>` : `<td colspan="2" style="color:var(--muted)">Not classified: ${escapeHtml(r.problem)}</td>`}
+      </tr>`).join('');
+    resultsBody.innerHTML = warning + `
+      <table aria-label="classification results">
+        <thead><tr><th>#</th>${named ? '<th>Object</th>' : ''}<th>Prediction</th><th>Confidence</th></tr></thead>
         <tbody>${rows}</tbody>
-      </table>
-    `;
+      </table>` + (data.model === 'original' ? note(measured) : '');
   }
+  const measured = 'Measured on {{ "{:,}".format(measured.objects) }} known objects: right {{ (measured.when_at_least_80_percent_sure.accuracy * 100) | round | int }}% of the time when the confidence is 80% or more, {{ (measured.when_less_sure.accuracy * 100) | round | int }}% below.';
 
   function escapeHtml(s){ return String(s).replace(/[&<>"']/g, (m)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
 

@@ -1,0 +1,4 @@
+# LightGBM finds its trees by byte position: never convert the line endings of the model
+model.txt -text
+data/*.csv -text
+*.xlsx binary

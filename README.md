@@ -1,341 +1,97 @@
-# ExoVision AI — README
+# ExoVision AI
 
-**ExoVision AI** is a hackathon-ready MVP that classifies **Kepler Objects of Interest (KOI)** using a pre-trained **LightGBM** model. It also gives users the option to **fine-tune the existing model** in-memory with their own labeled dataset — no retraining from scratch, just incremental learning.
+Upload a table of objects found by the Kepler telescope and get a label for each one: confirmed planet, candidate or false positive. You can also fine-tune the model on your own labelled rows.
 
-This project combines:
-- a **modern front-end** (HTML, CSS, JS)
-- a **robust Flask backend**
-- and a **pre-trained LightGBM classifier**
+A hackathon project by the team **Kings of Centrale**, built with Flask and LightGBM.
 
-Designed and built by **Kings of Centrale** 🏆 — where vision meets innovation.
+![The page after classifying the example file](docs/screenshot.png)
 
----
+## Run it
 
-##  Table of Contents
-
-- [ Features](#features)
-- [ Project Structure](#-project-structure)
-- [ Requirements](#️-requirements)
-- [ Quickstart](#-quickstart)
-- [ How It Works](#-how-it-works)
-- [ Data Format](#-data-format)
-- [ API Endpoint](#-api-endpoint)
-- [ Example Requests](#-example-requests)
-- [ Fine-Tuning Logic](#-fine-tuning-logic)
-- [ Frontend Integration](#-frontend-integration)
-- [ Security Considerations](#-security-considerations)
-- [ Performance Tips](#-performance-tips)
-- [ Troubleshooting](#️-troubleshooting)
-- [ Future Improvements](#-future-improvements)
-- [ Credits](#-credits)
-- [ License](#-license)
-
----
-
-##  Features
-
--  **Pre-trained LightGBM classifier** (`model.pkl`)  
--  **Fine-tuning mode** to improve predictions with labeled data  
--  **Automated classification** of KOIs: *Confirmed*, *Candidate*, *False Positive*  
--  **In-memory retraining** for fast hackathon demos  
--  **Space-themed interface** with modern UI/UX  
--  **Excel (.xlsx)** file upload with drag-and-drop support  
--  **JSON output** for easy front-end integration  
-
----
-
-## 📂 Project Structure
-
-```
-
-exo_vision_ai/
-├─ templates/
-│  └─ index.html        # Frontend UI
-├─ app.py               # Flask backend API
-├─ model.pkl            # Pre-trained LightGBM model
-├─ requirements.txt     # Python dependencies
-└─ README.md
-
-````
-
----
-
-## ⚙️ Requirements
-
-**Python ≥ 3.9**
-
-```txt
-flask>=3.0.0
-werkzeug>=3.0.0
-pandas>=2.0.0
-numpy>=1.24.0
-openpyxl>=3.1.0
-lightgbm>=4.0.0
-scikit-learn>=1.3.0
-joblib>=1.3.0
-````
-
----
-
-## 🚀 Quickstart
-
-1. **Clone the repository**
+You need Python 3.12 or newer.
 
 ```bash
 git clone https://github.com/qudotcom/exovision-ai.git
 cd exovision-ai
-```
-
-2. **Create and activate a virtual environment**
-
-```bash
 python -m venv .venv
-# macOS / Linux
-source .venv/bin/activate
-# Windows
-.venv\Scripts\activate
-```
-
-3. **Install dependencies**
-
-```bash
+source .venv/bin/activate   # on Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-4. **Ensure your model file exists**
-   Place your pre-trained LightGBM model at the project root:
-
-```
-model.pkl
-```
-
-> 💡 To create one:
-
-```python
-from lightgbm import LGBMClassifier
-import joblib
-
-model = LGBMClassifier()
-# model.fit(X_train, y_train)
-joblib.dump(model, "model.pkl")
-```
-
-5. **Run the Flask app**
-
-```bash
 python app.py
 ```
 
-6. **Open the web interface**
+Then open http://127.0.0.1:5000. The page has an example file to download: 100 objects from NASA's table that the model was not trained on.
 
-```
-http://localhost:5000/
-```
+On a Mac, LightGBM also needs OpenMP: `brew install libomp`.
 
----
+## What the file must contain
 
-## 🧠 How It Works
+An Excel workbook (`.xlsx`, 16 MB at most). The app reads the sheet called `Data`, or the first sheet if there is none. Our column names and NASA's both work.
 
-The app supports two modes:
+| Column | In NASA's table | Unit |
+| --- | --- | --- |
+| `orbital_period` | `koi_period` | days |
+| `transit_depth` | `koi_depth` | ppm (1% is 10,000 ppm) |
+| `transit_duration` | `koi_duration` | hours |
+| `planet_radius` | `koi_prad` | Earth radii |
+| `stellar_temperature` | `koi_steff` | kelvin |
 
-| Mode                   | Description                                                    |
-| ---------------------- | -------------------------------------------------------------- |
-| 🛰️ **Classification** | Uses pre-trained `model.pkl` to classify KOIs.                 |
-| 🪐 **Fine-tuning**     | Retrains (in-memory) the LightGBM model with labeled KOI data. |
+A row with a missing or impossible value gets no label, and the page says which value is the problem.
 
-Each upload triggers backend logic:
+For fine-tuning, add a column `Disposition_Using_Kepler_Data` (or `koi_disposition`) with `CONFIRMED`, `CANDIDATE` or `FALSE POSITIVE`. You need at least 50 complete rows.
 
-1. Parse `.xlsx` file via `pandas` + `openpyxl`
-2. Extract numeric features
-3. Use LightGBM classifier to predict or fine-tune
-4. Return JSON with predictions + confidence scores
+## How good it is
 
----
+Measured on 9,201 objects around 7,927 stars, each one classified by a model that had never seen its star:
 
-### 🛰️ **Classification Mode**
+| | Right label |
+| --- | --- |
+| **ExoVision** | **74.3%** |
+| Logistic regression on the same five columns | 56.4% |
+| Always answering "false positive" | 49.8% |
 
-**Sheet name:** `Data`
-**Required columns:**
+| NASA's label | Objects | Found (recall) | Right when given (precision) |
+| --- | --- | --- | --- |
+| False positive | 4,582 | 83.8% | 82.8% |
+| Candidate | 1,873 | 41.5% | 51.9% |
+| Confirmed | 2,746 | 80.9% | 72.5% |
 
-* `orbital_period`
-* `transit_depth`
-* `transit_duration`
-* `planet_radius`
-* `stellar_temperature`
+When the confidence shown is 80% or more, which is the case for 47% of the objects, the label is right 93% of the time. Below 80%, it is right 58% of the time.
 
-Optional columns are allowed (ignored if not numeric).
+These scores come from five draws. Each one sets a fifth of the stars aside for the test and trains on the others. The model in this repository is the one from the first draw, and its settings were chosen on its training stars only. It got 76.5% on its test stars, and the four other draws got between 72.8% and 74.8%.
 
----
+To redo the training and the scores: `pip install -r requirements-dev.txt`, then `python train.py`.
 
-### 🪐 **Fine-Tuning Mode**
+## What fine-tuning does
 
-**Label column:** `Disposition_Using_Kepler_Data`
-**Accepted values:**
+It continues the training of the original model on your rows. The app then compares the two models on these rows, each row being classified by a model that was not tuned on it. The new model is used only if it finds more of your labels, and only until the server stops. The file `model.txt` never changes.
 
-* `CONFIRMED`
-* `CANDIDATE`
-* `FALSE POSITIVE`
+This is useful when your labels do not follow NASA's rules. In a test on 600 objects where the candidates were counted as confirmed, the share of labels found went from 83.5% to 88.8%. With NASA's own labels, fine-tuning brings little or nothing.
 
-> Case-insensitive — they’re normalized automatically.
+## Limits
 
----
+- The model guesses NASA's label from five numbers. It does not look at the light curve, and it cannot confirm a planet.
+- "Candidate" means that nobody has settled the question yet, so it is the hardest label to predict.
+- The model was trained and tested on Kepler objects only.
+- 363 objects of NASA's table have no depth, radius or temperature. They are left out of the training and of the scores.
+- On the objects used for training, the model gets 81.5% right. New objects will not do as well.
 
-### 🧾 Example Excel (CSV view)
-
-```
-orbital_period,transit_depth,transit_duration,planet_radius,stellar_temperature,Disposition_Using_Kepler_Data
-365.24,0.12,2.3,1.1,5720,CONFIRMED
-10.5,0.02,1.1,0.8,4500,CANDIDATE
-```
-
----
-
-## 📡 API Endpoint
-
-**POST** `/api/process`
-Accepts `multipart/form-data`
-
-**Form Fields:**
-
-| Field  | Type                  | Description    |
-| ------ | --------------------- | -------------- |
-| `file` | `.xlsx`               | KOI dataset    |
-| `mode` | `predict` / `retrain` | Operation mode |
-
-**Response (200 OK):**
-
-```json
-{
-  "mode": "predict",
-  "used_features": ["orbital_period", "transit_depth"],
-  "results": [
-    {"index": 0, "predicted_label": "CANDIDATE", "confidence": 0.78}
-  ]
-}
-```
-
-**Error:**
-
-```json
-{ "error": "Missing required columns" }
-```
-
----
-
-## 🧩 Example Requests
-
-### 🔹 Curl (Predict)
+## Without the page
 
 ```bash
-curl -X POST http://localhost:5000/api/process \
-  -F "file=@koi.xlsx" \
-  -F "mode=predict"
+curl -F file=@objects.xlsx -F mode=predict http://127.0.0.1:5000/api/process
 ```
 
-### 🔹 Curl (Retrain)
+The answer is JSON with one result per row: `predicted_label`, `confidence` and the three `probabilities`, or `problem` when the row cannot be used. With `mode=retrain`, it fine-tunes the model.
 
-```bash
-curl -X POST http://localhost:5000/api/process \
-  -F "file=@koi_labeled.xlsx" \
-  -F "mode=retrain"
-```
+## Files
 
-### 🔹 JavaScript
+- `app.py` is the server, `classifier.py` reads the tables, classifies and fine-tunes, `templates/index.html` is the page.
+- `train.py` trains the model and writes `model.txt` (the model) and `model.json` (its scores).
+- `data/koi_cumulative.csv` holds eight columns of NASA's table.
+- `test_app.py` holds the tests. Run them with `python -m pytest`.
 
-```js
-const fd = new FormData();
-fd.append('file', fileInput.files[0]);
-fd.append('mode', 'predict');
+## Credits
 
-const res = await fetch('/api/process', { method: 'POST', body: fd });
-const data = await res.json();
-console.log(data);
-```
+Data: [Kepler Objects of Interest, cumulative table](https://doi.org/10.26133/NEA4), NASA Exoplanet Archive, downloaded on 23 December 2026. Caltech runs the archive under contract with NASA, as part of the Exoplanet Exploration Program.
 
----
-
-## 🔁 Fine-Tuning Logic
-
-* Backend loads `model.pkl` at startup
-* When `mode=retrain`:
-
-  1. Extract labeled rows
-  2. Match features to existing model
-  3. Use LightGBM’s `train(init_model=...)` to continue boosting
-  4. Keep fine-tuned model in memory
-* Not persisted (use `joblib.dump()` manually if needed)
-
----
-
-## 💻 Frontend Integration
-
-🧩 **HTML UI** (`templates/index.html`):
-
-* Drag-and-drop upload
-* Mode selector (predict / retrain)
-* Auto-calls `/api/process`
-* Displays results in table format
-* Styled with:
-
-  * glowing accents
-  * centered layout
-  * animated starfield
-
----
-
-## 🔐 Security Considerations
-
-Before exposing publicly:
-
-* ✅ Limit file size: `MAX_CONTENT_LENGTH = 10 * 1024 * 1024` (10MB)
-* ✅ Validate `.xlsx` MIME type
-* ✅ Sanitize filenames & data
-* ✅ Escape outputs (already handled)
-* ✅ Add authentication (if needed)
-* ✅ Deploy with gunicorn + HTTPS
-
----
-
-## ⚡ Performance Tips
-
-* Increase LightGBM `num_boost_round` for better fine-tuning
-* Use **combined datasets** (original + new) for meaningful retraining
-* Offload retraining to background jobs (Celery/RQ)
-* Cache predictions if repeatedly classifying similar datasets
-
----
-
-## 🛠️ Troubleshooting
-
-| Issue                      | Cause                           | Fix                               |
-| -------------------------- | ------------------------------- | --------------------------------- |
-| `Missing required columns` | Excel file doesn’t match schema | Rename columns properly           |
-| `No model loaded`          | Missing `model.pkl`             | Place model file in root          |
-| `Low accuracy`             | Unscaled / mismatched features  | Match feature names & scaling     |
-| `Fine-tuning no change`    | Too few rows or epochs          | Increase labeled samples / rounds |
-
----
-
-## 🌱 Future Improvements
-
-* 🧾 Preview uploaded Excel file (first 5 rows)
-* 🔄 Model versioning system
-* 🧪 Unit tests for parsing & inference
-* 📬 Async training jobs
-* 📊 Add metrics visualization
-* 🧠 Integrate SHAP for explainability
-
----
-
-## 👑 Credits
-
-Developed with passion by **Kings of Centrale**
-
-> Where AI meets Astronomy — and Vision meets Innovation 🌌
-
----
-
-## 📜 License
-
-**MIT License**
-Use freely for learning, hackathons, and research. Attribution appreciated.
+Made by **Kings of Centrale**. The code is under the [MIT licence](LICENSE).

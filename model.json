@@ -1,0 +1,94 @@
+{
+  "data": {
+    "source": "NASA Exoplanet Archive, cumulative table of Kepler Objects of Interest",
+    "downloaded": "2026-12-23",
+    "sha256": "9634d24d185447b94a40528463931faf9ca041e2f45b656cad08f9a8d7e77a58",
+    "complete_objects": 9201,
+    "stars": 7927
+  },
+  "columns": {
+    "orbital_period": {
+      "nasa": "koi_period",
+      "unit": "days"
+    },
+    "transit_depth": {
+      "nasa": "koi_depth",
+      "unit": "ppm"
+    },
+    "transit_duration": {
+      "nasa": "koi_duration",
+      "unit": "hours"
+    },
+    "planet_radius": {
+      "nasa": "koi_prad",
+      "unit": "Earth radii"
+    },
+    "stellar_temperature": {
+      "nasa": "koi_steff",
+      "unit": "kelvin"
+    }
+  },
+  "lightgbm": "4.7.0",
+  "five_draws": {
+    "objects": 9201,
+    "accuracy": 0.7433,
+    "by_label": {
+      "FALSE POSITIVE": {
+        "objects": 4582,
+        "precision": 0.8278,
+        "recall": 0.8383
+      },
+      "CANDIDATE": {
+        "objects": 1873,
+        "precision": 0.519,
+        "recall": 0.4148
+      },
+      "CONFIRMED": {
+        "objects": 2746,
+        "precision": 0.7249,
+        "recall": 0.8088
+      }
+    },
+    "confusion_rows_are_true_labels": [
+      [
+        3841,
+        403,
+        338
+      ],
+      [
+        591,
+        777,
+        505
+      ],
+      [
+        208,
+        317,
+        2221
+      ]
+    ],
+    "when_at_least_80_percent_sure": {
+      "share_of_objects": 0.4664,
+      "accuracy": 0.9299
+    },
+    "when_less_sure": {
+      "share_of_objects": 0.5336,
+      "accuracy": 0.5802
+    },
+    "confirmed_or_false_positive_only": {
+      "objects": 7328,
+      "accuracy": 0.897
+    }
+  },
+  "accuracy_of_each_draw": [
+    0.7655,
+    0.7372,
+    0.7482,
+    0.7379,
+    0.7276
+  ],
+  "accuracy_of_the_saved_model": 0.7655,
+  "accuracy_of_simpler_answers": {
+    "logistic_regression": 0.5644,
+    "always_the_most_common_label": 0.498
+  }
+}
